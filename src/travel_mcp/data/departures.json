@@ -1,0 +1,744 @@
+[
+ {
+  "id": 99,
+  "name": "Без перелета",
+  "namefrom": "Без перелета",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 53,
+  "name": "Абакан",
+  "namefrom": "Абакана",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 74,
+  "name": "Актау",
+  "namefrom": "Актау",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 73,
+  "name": "Актобе",
+  "namefrom": "Актобе",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 60,
+  "name": "Алматы",
+  "namefrom": "Алматы",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 29,
+  "name": "Архангельск",
+  "namefrom": "Архангельска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 59,
+  "name": "Астана",
+  "namefrom": "Астаны",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 40,
+  "name": "Астрахань",
+  "namefrom": "Астрахани",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 75,
+  "name": "Атырау",
+  "namefrom": "Атырау",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 109,
+  "name": "Баку",
+  "namefrom": "Баку",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 25,
+  "name": "Барнаул",
+  "namefrom": "Барнаула",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 80,
+  "name": "Бишкек",
+  "namefrom": "Бишкека",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 36,
+  "name": "Благовещенск",
+  "namefrom": "Благовещенска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 45,
+  "name": "Братск",
+  "namefrom": "Братска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 70,
+  "name": "Брест",
+  "namefrom": "Бреста",
+  "national": 2,
+  "popular": 0
+ },
+ {
+  "id": 126,
+  "name": "Бухара",
+  "namefrom": "Бухары",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 108,
+  "name": "Варшава",
+  "namefrom": "Варшавы",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 72,
+  "name": "Вильнюс",
+  "namefrom": "Вильнюса",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 23,
+  "name": "Владивосток",
+  "namefrom": "Владивостока",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 46,
+  "name": "Владикавказ",
+  "namefrom": "Владикавказа",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 27,
+  "name": "Волгоград",
+  "namefrom": "Волгограда",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 113,
+  "name": "Гданьск",
+  "namefrom": "Гданьска",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 116,
+  "name": "Геленджик",
+  "namefrom": "Геленджика",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 69,
+  "name": "Гомель",
+  "namefrom": "Гомеля",
+  "national": 2,
+  "popular": 0
+ },
+ {
+  "id": 124,
+  "name": "Горно-Алтайск",
+  "namefrom": "Горно-Алтайска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 96,
+  "name": "Грозный",
+  "namefrom": "Грозного",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 132,
+  "name": "Душанбе",
+  "namefrom": "Душанбе",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 3,
+  "name": "Екатеринбург",
+  "namefrom": "Екатеринбурга",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 127,
+  "name": "Ереван",
+  "namefrom": "Еревана",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 103,
+  "name": "Иваново",
+  "namefrom": "Иваново",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 64,
+  "name": "Ижевск",
+  "namefrom": "Ижевска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 22,
+  "name": "Иркутск",
+  "namefrom": "Иркутска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 10,
+  "name": "Казань",
+  "namefrom": "Казани",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 17,
+  "name": "Калининград",
+  "namefrom": "Калининграда",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 95,
+  "name": "Калуга",
+  "namefrom": "Калуги",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 76,
+  "name": "Караганды",
+  "namefrom": "Караганды",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 114,
+  "name": "Катовице",
+  "namefrom": "Катовице",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 107,
+  "name": "Каунас",
+  "namefrom": "Каунаса",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 15,
+  "name": "Кемерово",
+  "namefrom": "Кемерово",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 104,
+  "name": "Киров",
+  "namefrom": "Кирова",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 122,
+  "name": "Кишинев",
+  "namefrom": "Кишинева",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 68,
+  "name": "Костанай",
+  "namefrom": "Костаная",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 11,
+  "name": "Краснодар",
+  "namefrom": "Краснодара",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 12,
+  "name": "Красноярск",
+  "namefrom": "Красноярска",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 119,
+  "name": "Курган",
+  "namefrom": "Кургана",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 77,
+  "name": "Кызылорда",
+  "namefrom": "Кызылорды",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 48,
+  "name": "Магнитогорск",
+  "namefrom": "Магнитогорска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 94,
+  "name": "Махачкала",
+  "namefrom": "Махачкалы",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 39,
+  "name": "Мин.Воды",
+  "namefrom": "Минеральных Вод",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 57,
+  "name": "Минск",
+  "namefrom": "Минска",
+  "national": 2,
+  "popular": 0
+ },
+ {
+  "id": 82,
+  "name": "Могилев",
+  "namefrom": "Могилева",
+  "national": 2,
+  "popular": 0
+ },
+ {
+  "id": 1,
+  "name": "Москва",
+  "namefrom": "Москвы",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 30,
+  "name": "Мурманск",
+  "namefrom": "Мурманска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 8,
+  "name": "Н.Новгород",
+  "namefrom": "Нижнего Новгорода",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 61,
+  "name": "Наб.Челны",
+  "namefrom": "Набережных Челнов",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 54,
+  "name": "Нальчик",
+  "namefrom": "Нальчика",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 34,
+  "name": "Нижневартовск",
+  "namefrom": "Нижневартовска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 19,
+  "name": "Нижнекамск",
+  "namefrom": "Нижнекамска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 16,
+  "name": "Новокузнецк",
+  "namefrom": "Новокузнецка",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 9,
+  "name": "Новосибирск",
+  "namefrom": "Новосибирска",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 67,
+  "name": "Новый Уренгой",
+  "namefrom": "Нового Уренгоя",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 123,
+  "name": "Ноябрьск",
+  "namefrom": "Ноябрьска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 21,
+  "name": "Омск",
+  "namefrom": "Омска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 28,
+  "name": "Оренбург",
+  "namefrom": "Оренбурга",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 49,
+  "name": "Орск",
+  "namefrom": "Орска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 43,
+  "name": "П.Камчатский",
+  "namefrom": "Петропавловска Камчатского",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 65,
+  "name": "Пенза",
+  "namefrom": "Пензы",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 2,
+  "name": "Пермь",
+  "namefrom": "Перми",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 117,
+  "name": "Петрозаводск",
+  "namefrom": "Петрозаводска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 98,
+  "name": "Петропавловск",
+  "namefrom": "Петропавловска",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 118,
+  "name": "Псков",
+  "namefrom": "Пскова",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 81,
+  "name": "Рига",
+  "namefrom": "Риги",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 5,
+  "name": "С.Петербург",
+  "namefrom": "Санкт-Петербурга",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 7,
+  "name": "Самара",
+  "namefrom": "Самары",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 125,
+  "name": "Самарканд",
+  "namefrom": "Самарканда",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 101,
+  "name": "Саранск",
+  "namefrom": "Саранска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 31,
+  "name": "Саратов",
+  "namefrom": "Саратова",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 121,
+  "name": "Семей",
+  "namefrom": "Семея",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 56,
+  "name": "Сочи",
+  "namefrom": "Сочи",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 55,
+  "name": "Ставрополь",
+  "namefrom": "Ставрополя",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 13,
+  "name": "Сургут",
+  "namefrom": "Сургута",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 41,
+  "name": "Сыктывкар",
+  "namefrom": "Сыктывкара",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 111,
+  "name": "Таллин",
+  "namefrom": "Таллина",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 106,
+  "name": "Ташкент",
+  "namefrom": "Ташкента",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 129,
+  "name": "Тбилиси",
+  "namefrom": "Тбилиси",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 52,
+  "name": "Томск",
+  "namefrom": "Томска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 120,
+  "name": "Туркестан",
+  "namefrom": "Туркестана",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 14,
+  "name": "Тюмень",
+  "namefrom": "Тюмени",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 42,
+  "name": "Улан-Удэ",
+  "namefrom": "Улан-Удэ",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 50,
+  "name": "Ульяновск",
+  "namefrom": "Ульяновска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 84,
+  "name": "Уральск",
+  "namefrom": "Уральска",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 133,
+  "name": "Ургенч",
+  "namefrom": "Ургенча",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 78,
+  "name": "Усть-Каменогорск",
+  "namefrom": "Усть-Каменогорска",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 4,
+  "name": "Уфа",
+  "namefrom": "Уфы",
+  "national": 1,
+  "popular": 1
+ },
+ {
+  "id": 128,
+  "name": "Фергана",
+  "namefrom": "Ферганы",
+  "national": 99,
+  "popular": 0
+ },
+ {
+  "id": 20,
+  "name": "Хабаровск",
+  "namefrom": "Хабаровска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 35,
+  "name": "Ханты-Мансийск",
+  "namefrom": "Ханты-Мансийска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 51,
+  "name": "Чебоксары",
+  "namefrom": "Чебоксар",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 6,
+  "name": "Челябинск",
+  "namefrom": "Челябинска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 102,
+  "name": "Череповец",
+  "namefrom": "Череповца",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 44,
+  "name": "Чита",
+  "namefrom": "Читы",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 79,
+  "name": "Шымкент",
+  "namefrom": "Шымкента",
+  "national": 3,
+  "popular": 0
+ },
+ {
+  "id": 131,
+  "name": "Элиста",
+  "namefrom": "Элисты",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 24,
+  "name": "Ю.Сахалинск",
+  "namefrom": "Южно Сахалинска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 37,
+  "name": "Якутск",
+  "namefrom": "Якутска",
+  "national": 1,
+  "popular": 0
+ },
+ {
+  "id": 85,
+  "name": "Ярославль",
+  "namefrom": "Ярославля",
+  "national": 1,
+  "popular": 0
+ }
+]

@@ -26,6 +26,7 @@ from .errors import (
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
+from .http_client import retry_delay
 from .parsing import (
     fix_text,
     normalize_tour_id,
@@ -140,10 +141,7 @@ async def _rate_limit(lock: asyncio.Lock) -> None:
 
 
 def _retry_after_seconds(response: httpx.Response, default: float = 1.5) -> float:
-    raw = response.headers.get("Retry-After", "").strip()
-    if raw.isdigit():
-        return min(max(float(raw), 0.5), 10.0)
-    return default
+    return retry_delay(response, 1, base=default, cap=10.0, jitter=False)
 
 
 async def _get(
@@ -165,13 +163,13 @@ async def _get(
             except httpx.TimeoutException as exc:
                 last_error = exc
                 if attempt + 1 < max_attempts:
-                    await asyncio.sleep(1.0)
+                    await asyncio.sleep(retry_delay(None, attempt + 1, base=1.0))
                     continue
                 raise ProviderTimeoutError("Таймаут запроса к Tourvisor") from None
             except httpx.TransportError as exc:
                 last_error = exc
                 if attempt + 1 < max_attempts:
-                    await asyncio.sleep(1.0)
+                    await asyncio.sleep(retry_delay(None, attempt + 1, base=1.0))
                     continue
                 raise ProviderHTTPError(
                     f"Сетевая ошибка при обращении к Tourvisor ({type(exc).__name__})",
@@ -191,7 +189,7 @@ async def _get(
             raise ProviderRateLimitError("Tourvisor ограничил частоту запросов (HTTP 429)")
         if status in (502, 503, 504):
             if attempt + 1 < max_attempts:
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(retry_delay(None, attempt + 1, base=1.0))
                 continue
             raise ProviderHTTPError(f"Tourvisor временно недоступен (HTTP {status})", retryable=True)
         if status >= 400:
@@ -202,7 +200,7 @@ async def _get(
         except ValueError:
             last_error = ProviderProtocolError("Tourvisor вернул некорректный JSON")
             if attempt + 1 < max_attempts:
-                await asyncio.sleep(0.5)
+                await asyncio.sleep(retry_delay(None, attempt + 1, base=0.5))
                 continue
             raise last_error from None
 

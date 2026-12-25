@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import copy
 import os
-import time
-from collections import OrderedDict
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
@@ -21,6 +18,7 @@ from .errors import (
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
+from .http_client import SingleflightTTLCache, redact_secret, retry_delay
 from .parsing import (
     parse_api_day,
     parse_iso_day,
@@ -46,7 +44,7 @@ _CACHE_MAX_ITEMS = 256
 
 _client: httpx.AsyncClient | None = None
 _client_loop: asyncio.AbstractEventLoop | None = None
-_cache: "OrderedDict[tuple[Any, ...], tuple[float, dict[str, Any]]]" = OrderedDict()
+_cache = SingleflightTTLCache(ttl_seconds=CACHE_TTL_SECONDS, max_items=_CACHE_MAX_ITEMS)
 
 
 def _http_client() -> httpx.AsyncClient:
@@ -73,32 +71,17 @@ def clear_cache() -> None:
 
 
 def _cache_get(key: tuple[Any, ...]) -> dict[str, Any] | None:
-    entry = _cache.get(key)
-    if entry is None:
-        return None
-    expires_at, value = entry
-    if expires_at < time.monotonic():
-        _cache.pop(key, None)
-        return None
-    _cache.move_to_end(key)
-    return copy.deepcopy(value)
+    _cache.ttl_seconds = CACHE_TTL_SECONDS
+    return _cache.get(key)
 
 
 def _cache_put(key: tuple[Any, ...], value: dict[str, Any]) -> None:
-    if CACHE_TTL_SECONDS <= 0:
-        return
-    _cache[key] = (time.monotonic() + CACHE_TTL_SECONDS, copy.deepcopy(value))
-    _cache.move_to_end(key)
-    while len(_cache) > _CACHE_MAX_ITEMS:
-        _cache.popitem(last=False)
+    _cache.ttl_seconds = CACHE_TTL_SECONDS
+    _cache.put(key, value)
 
 
 def _retry_delay(response: httpx.Response | None, attempt: int) -> float:
-    if response is not None:
-        raw = response.headers.get("Retry-After", "").strip()
-        if raw.isdigit():
-            return min(max(float(raw), 0.5), 10.0)
-    return _BACKOFF_BASE * attempt
+    return retry_delay(response, attempt, base=_BACKOFF_BASE, cap=10.0)
 
 
 def _normalize_limit(limit: int, maximum: int = 100) -> int:
@@ -138,9 +121,7 @@ def _token() -> str:
 
 
 def _redact(text: str, secret: str) -> str:
-    if secret and secret in text:
-        return text.replace(secret, "[REDACTED]")
-    return text
+    return redact_secret(text, secret)
 
 
 async def _tp_get(path: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -387,75 +368,78 @@ async def flight_calendar(
     cur = currency.strip().lower()
 
     cache_key = ("calendar", orig, dest, norm_month, cur, sort_by)
-    cached = _cache_get(cache_key)
-    if cached is not None:
-        cached["cached"] = True
-        return cached
+    _cache.ttl_seconds = CACHE_TTL_SECONDS
 
-    raw = await _tp_get(
-        "/v1/prices/calendar",
-        {
+    async def _load_calendar() -> dict[str, Any]:
+        raw = await _tp_get(
+            "/v1/prices/calendar",
+            {
+                "origin": orig,
+                "destination": dest,
+                "depart_date": norm_month,
+                "calendar_type": "departure_date",
+                "currency": cur,
+            },
+        )
+        if raw.get("success") is not True:
+            return {"error": raw.get("error") or "travelpayouts_error", "origin": orig, "destination": dest}
+        data = raw.get("data")
+        if data is None:
+            data = {}
+        if not isinstance(data, dict):
+            raise ProviderProtocolError("Travelpayouts calendar: data должен быть объектом")
+
+        rows = []
+        skipped = 0
+        for day_key, item in sorted(data.items()):
+            if not isinstance(item, dict):
+                skipped += 1
+                continue
+            parsed_day = parse_api_day(str(day_key))
+            if parsed_day is None or parsed_day.isoformat()[:7] != norm_month:
+                skipped += 1
+                continue
+            price = parse_money_number(item.get("price"))
+            if price is None or price <= 0:
+                skipped += 1
+                continue
+            ret_day = parse_api_day(item.get("return_at"))
+            day_iso = parsed_day.isoformat()
+            rows.append(
+                {
+                    "date": day_iso,
+                    "return_date": ret_day.isoformat() if ret_day else None,
+                    "price": price,
+                    "airline": item.get("airline"),
+                    "flight_number": item.get("flight_number"),
+                    "transfers": item.get("transfers"),
+                    "link": aviasales_link(orig, dest, day_iso, ret_day.isoformat() if ret_day else None),
+                }
+            )
+
+        cheapest = min(rows, key=lambda r: r["price"]) if rows else None
+        if sort_by == "price":
+            rows.sort(key=lambda r: (r["price"], r["date"]))
+        else:
+            rows.sort(key=lambda r: r["date"])
+
+        result = {
             "origin": orig,
             "destination": dest,
-            "depart_date": norm_month,
-            "calendar_type": "departure_date",
+            "month": norm_month,
             "currency": cur,
-        },
-    )
-    if raw.get("success") is not True:
-        return {"error": raw.get("error") or "travelpayouts_error", "origin": orig, "destination": dest}
-    data = raw.get("data")
-    if data is None:
-        data = {}
-    if not isinstance(data, dict):
-        raise ProviderProtocolError("Travelpayouts calendar: data должен быть объектом")
+            "count": len(rows),
+            "skipped_invalid": skipped,
+            "cheapest_date": cheapest["date"] if cheapest else None,
+            "cheapest_price": cheapest["price"] if cheapest else None,
+            "results": rows,
+        }
+        _cache_put(cache_key, result)
+        return result
 
-    rows = []
-    skipped = 0
-    for day_key, item in sorted(data.items()):
-        if not isinstance(item, dict):
-            skipped += 1
-            continue
-        parsed_day = parse_api_day(str(day_key))
-        if parsed_day is None or parsed_day.isoformat()[:7] != norm_month:
-            skipped += 1
-            continue
-        price = parse_money_number(item.get("price"))
-        if price is None or price <= 0:
-            skipped += 1
-            continue
-        ret_day = parse_api_day(item.get("return_at"))
-        day_iso = parsed_day.isoformat()
-        rows.append(
-            {
-                "date": day_iso,
-                "return_date": ret_day.isoformat() if ret_day else None,
-                "price": price,
-                "airline": item.get("airline"),
-                "flight_number": item.get("flight_number"),
-                "transfers": item.get("transfers"),
-                "link": aviasales_link(orig, dest, day_iso, ret_day.isoformat() if ret_day else None),
-            }
-        )
-
-    cheapest = min(rows, key=lambda r: r["price"]) if rows else None
-    if sort_by == "price":
-        rows.sort(key=lambda r: (r["price"], r["date"]))
-    else:
-        rows.sort(key=lambda r: r["date"])
-
-    result = {
-        "origin": orig,
-        "destination": dest,
-        "month": norm_month,
-        "currency": cur,
-        "count": len(rows),
-        "skipped_invalid": skipped,
-        "cheapest_date": cheapest["date"] if cheapest else None,
-        "cheapest_price": cheapest["price"] if cheapest else None,
-        "results": rows,
-    }
-    _cache_put(cache_key, result)
+    result, from_cache = await _cache.get_or_load(cache_key, _load_calendar)
+    if from_cache:
+        result["cached"] = True
     return result
 
 

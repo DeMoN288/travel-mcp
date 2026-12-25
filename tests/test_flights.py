@@ -20,6 +20,7 @@ class FakeResponse:
 class FakeAsyncClient:
     def __init__(self, response):
         self.response = response
+        self.is_closed = False
         self.get = AsyncMock(return_value=response)
 
     async def __aenter__(self):
@@ -30,6 +31,9 @@ class FakeAsyncClient:
 
 
 class FlightTests(unittest.TestCase):
+    def setUp(self):
+        flights.clear_cache()
+
     def test_passenger_validation_rejects_invalid_counts(self):
         with self.assertRaises(ValueError):
             flights._normalize_passengers(0, 0, 0)

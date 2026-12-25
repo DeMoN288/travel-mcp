@@ -190,6 +190,61 @@ class TourvisorTests(unittest.TestCase):
         self.assertEqual(tourvisor._normalize_limit(0), 1)
         self.assertEqual(tourvisor._normalize_limit(1000), 100)
 
+    def test_tour_details_link_uses_shortid_hash(self):
+        def raw_with_tour(tour_meta):
+            return {
+                "data": {
+                    "tour": tour_meta,
+                    "result": {
+                        "actsuccess": "1",
+                        "flights": {"defaultSet": {"price": {"value": "100000", "currency": "RUB"}}},
+                    },
+                }
+            }
+
+        detail = tourvisor._norm_tour_detail(
+            raw_with_tour({"shortid": 8133463631, "hotelcode": 59226}), "43325707710410"
+        )
+        self.assertEqual(detail["link"], "https://tourvisor.ru/search.php?s_hotel=59226#tvtourid=8133463631")
+
+        async def run():
+            detailed = {
+                "data": {
+                    "result": {
+                        "actsuccess": "1",
+                        "flights": {"defaultSet": {"price": {"value": "292160", "currency": "RUB"}}},
+                    }
+                }
+            }
+            plain = raw_with_tour({"shortid": 8133488072, "hotelcode": 59226})
+            get = AsyncMock(side_effect=[detailed, plain])
+            with patch.object(tourvisor, "_get", new=get):
+                res = await tourvisor.tour_details("18325707626794")
+            self.assertEqual(res["link"], "https://tourvisor.ru/search.php?s_hotel=59226#tvtourid=8133488072")
+            first_params = get.await_args_list[0].args[1]
+            second_params = get.await_args_list[1].args[1]
+            self.assertEqual(first_params.get("detailed"), 1)
+            self.assertNotIn("detailed", second_params)
+
+        asyncio.run(run())
+
+    def test_tour_details_link_is_none_when_shortid_missing(self):
+        async def run():
+            detailed = {
+                "data": {
+                    "result": {
+                        "actsuccess": "1",
+                        "flights": {"defaultSet": {"price": {"value": "100000", "currency": "RUB"}}},
+                    }
+                }
+            }
+            get = AsyncMock(side_effect=[detailed, {"data": {"tour": {"hotelcode": "59226"}}}])
+            with patch.object(tourvisor, "_get", new=get):
+                res = await tourvisor.tour_details("123")
+            self.assertIsNone(res["link"])
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

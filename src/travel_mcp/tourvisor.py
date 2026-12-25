@@ -91,6 +91,7 @@ class SearchState:
     progress: int = 0
     polls: int = 0
     expires_at: float = field(default_factory=lambda: time.monotonic() + _SEARCH_STATE_TTL)
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
 
 _SEARCH_STATES: dict[str, SearchState] = {}
@@ -331,6 +332,15 @@ def _hotel_link(
         if country_id:
             clean_params["s_country"] = country_id
     return f"{BASE}/search.php?{urlencode(clean_params)}"
+
+
+def _tour_link(hotel_id: Any, short_id: Any) -> str | None:
+    """Tourvisor card link: search.php?s_hotel=<hotel>#tvtourid=<shortid>."""
+    hotel = parse_positive_int(hotel_id)
+    short = parse_positive_int(short_id)
+    if hotel is None or short is None:
+        return None
+    return f"{BASE}/search.php?s_hotel={hotel}#tvtourid={short}"
 
 
 def _build_search_link(params: dict[str, str]) -> str:
@@ -1061,8 +1071,9 @@ async def search_tours(
         operators={op["id"]: op["name"] for op in started["operators"]},
     )
     _store_state(state)
-    timed_out, warnings = await _poll_state(state, wait_seconds)
-    return _finalize_state(state, limit=limit, timed_out=timed_out, warnings=warnings)
+    async with state.lock:
+        timed_out, warnings = await _poll_state(state, wait_seconds)
+        return _finalize_state(state, limit=limit, timed_out=timed_out, warnings=warnings)
 
 
 async def continue_search(
@@ -1087,8 +1098,9 @@ async def continue_search(
                 {"code": "state_missing", "message": "Контекст предыдущих фильтров не найден; показан свежий снимок."}
             ],
         }
-    timed_out, warnings = await _poll_state(state, wait_seconds)
-    return _finalize_state(state, limit=limit, timed_out=timed_out, warnings=warnings)
+    async with state.lock:
+        timed_out, warnings = await _poll_state(state, wait_seconds)
+        return _finalize_state(state, limit=limit, timed_out=timed_out, warnings=warnings)
 
 
 # ------------------------------------------------------------------ tour details
@@ -1193,6 +1205,8 @@ def _norm_tour_detail(raw: dict[str, Any], tour_id: str, requested_currency: int
         services = []
 
     actual = parse_api_bool(result.get("actsuccess")) is True and norm_error is None
+    tour_meta = data.get("tour") if isinstance(data.get("tour"), dict) else {}
+    link = _tour_link(tour_meta.get("hotelcode"), tour_meta.get("shortid"))
 
     return {
         "tour_id": tour_id,
@@ -1209,8 +1223,28 @@ def _norm_tour_detail(raw: dict[str, Any], tour_id: str, requested_currency: int
         "return_departure_date": return_dep_date,
         "return_arrival_date": return_arr_date,
         "flight_key": default_set.get("flightkey"),
+        "link": link,
         "error": norm_error,
     }
+
+
+async def _fetch_tour_link(tour_id: str, currency: int) -> str | None:
+    """Look up shortid/hotelcode for the card link (detailed=1 omits data.tour)."""
+    try:
+        raw = await _get(
+            f"{BASE}/xml/modact.php",
+            {
+                "format": "json",
+                "moduleId": MODULE_ID,
+                "tourid": tour_id,
+                "currency": currency,
+            },
+        )
+    except ProviderError:
+        return None
+    data = raw.get("data") if isinstance(raw.get("data"), dict) else {}
+    tour_meta = data.get("tour") if isinstance(data.get("tour"), dict) else {}
+    return _tour_link(tour_meta.get("hotelcode"), tour_meta.get("shortid"))
 
 
 async def tour_details(tour_id: str | int, currency: int = 0) -> dict[str, Any]:
@@ -1227,7 +1261,10 @@ async def tour_details(tour_id: str | int, currency: int = 0) -> dict[str, Any]:
             "detailed": 1,
         },
     )
-    return _norm_tour_detail(raw, tid, requested_currency=currency)
+    detail = _norm_tour_detail(raw, tid, requested_currency=currency)
+    if detail.get("link") is None:
+        detail["link"] = await _fetch_tour_link(tid, currency)
+    return detail
 
 
 async def compare_tours(tour_ids: list[str | int], currency: int = 0) -> dict[str, Any]:

@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+import copy
 import os
+import time
+from collections import OrderedDict
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
@@ -33,6 +37,68 @@ MAX_RIBBON_DAYS = 31
 
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
 _ALLOWED_AVIASALES_HOSTS = {"aviasales.ru", "www.aviasales.ru"}
+
+_HTTP_TIMEOUT = httpx.Timeout(20.0, connect=8.0)
+_MAX_ATTEMPTS = 3
+_BACKOFF_BASE = 0.5
+CACHE_TTL_SECONDS = float(os.getenv("TRAVEL_MCP_FLIGHTS_CACHE_TTL", "300"))
+_CACHE_MAX_ITEMS = 256
+
+_client: httpx.AsyncClient | None = None
+_client_loop: asyncio.AbstractEventLoop | None = None
+_cache: "OrderedDict[tuple[Any, ...], tuple[float, dict[str, Any]]]" = OrderedDict()
+
+
+def _http_client() -> httpx.AsyncClient:
+    """Return the shared AsyncClient bound to the current event loop."""
+    global _client, _client_loop
+    loop = asyncio.get_running_loop()
+    if _client_loop is not loop or _client is None or _client.is_closed:
+        _client_loop = loop
+        _client = httpx.AsyncClient(timeout=_HTTP_TIMEOUT, headers={"User-Agent": _UA})
+    return _client
+
+
+async def aclose() -> None:
+    """Close the shared HTTP client (call on server shutdown)."""
+    global _client, _client_loop
+    client, _client = _client, None
+    _client_loop = None
+    if client is not None and not client.is_closed:
+        await client.aclose()
+
+
+def clear_cache() -> None:
+    _cache.clear()
+
+
+def _cache_get(key: tuple[Any, ...]) -> dict[str, Any] | None:
+    entry = _cache.get(key)
+    if entry is None:
+        return None
+    expires_at, value = entry
+    if expires_at < time.monotonic():
+        _cache.pop(key, None)
+        return None
+    _cache.move_to_end(key)
+    return copy.deepcopy(value)
+
+
+def _cache_put(key: tuple[Any, ...], value: dict[str, Any]) -> None:
+    if CACHE_TTL_SECONDS <= 0:
+        return
+    _cache[key] = (time.monotonic() + CACHE_TTL_SECONDS, copy.deepcopy(value))
+    _cache.move_to_end(key)
+    while len(_cache) > _CACHE_MAX_ITEMS:
+        _cache.popitem(last=False)
+
+
+def _retry_delay(response: httpx.Response | None, attempt: int) -> float:
+    if response is not None:
+        raw = response.headers.get("Retry-After", "").strip()
+        if raw.isdigit():
+            return min(max(float(raw), 0.5), 10.0)
+    return _BACKOFF_BASE * attempt
 
 
 def _normalize_limit(limit: int, maximum: int = 100) -> int:
@@ -81,37 +147,53 @@ async def _tp_get(path: str, params: dict[str, Any]) -> dict[str, Any]:
     token = _token()
     # Send token via X-Access-Token header so it never appears in URLs or HTTPX error messages.
     headers = {
-        "User-Agent": _UA,
         "Accept": "application/json",
         "X-Access-Token": token,
     }
-    timeout = httpx.Timeout(20.0, connect=8.0)
-    async with httpx.AsyncClient(timeout=timeout, headers=headers) as client:
+    url = TP_BASE + path
+    for attempt in range(1, _MAX_ATTEMPTS + 1):
+        client = _http_client()
         try:
-            response = await client.get(TP_BASE + path, params=params)
+            response = await client.get(url, params=params, headers=headers)
         except httpx.TimeoutException:
+            if attempt < _MAX_ATTEMPTS:
+                await asyncio.sleep(_retry_delay(None, attempt))
+                continue
             raise ProviderTimeoutError("Таймаут запроса к Travelpayouts") from None
         except httpx.TransportError as exc:
+            if attempt < _MAX_ATTEMPTS:
+                await asyncio.sleep(_retry_delay(None, attempt))
+                continue
             raise ProviderHTTPError(
                 _redact(f"Сетевая ошибка Travelpayouts ({type(exc).__name__})", token),
                 retryable=True,
             ) from None
 
-    status = response.status_code
-    if status in (401, 403):
-        raise ProviderAccessError("Travelpayouts отклонил токен доступа (проверь TRAVELPAYOUTS_TOKEN)")
-    if status == 429:
-        raise ProviderRateLimitError("Travelpayouts ограничил частоту запросов (HTTP 429)")
-    if status >= 400:
-        raise ProviderHTTPError(f"Travelpayouts HTTP {status}", retryable=status in (502, 503, 504))
+        status = response.status_code
+        if status in (401, 403):
+            raise ProviderAccessError("Travelpayouts отклонил токен доступа (проверь TRAVELPAYOUTS_TOKEN)")
+        if status == 429:
+            if attempt < _MAX_ATTEMPTS:
+                await asyncio.sleep(_retry_delay(response, attempt))
+                continue
+            raise ProviderRateLimitError("Travelpayouts ограничил частоту запросов (HTTP 429)")
+        if status >= 500:
+            if attempt < _MAX_ATTEMPTS:
+                await asyncio.sleep(_retry_delay(response, attempt))
+                continue
+            raise ProviderHTTPError(f"Travelpayouts HTTP {status}", retryable=True)
+        if status >= 400:
+            raise ProviderHTTPError(f"Travelpayouts HTTP {status}", retryable=False)
 
-    try:
-        raw = response.json()
-    except ValueError:
-        raise ProviderProtocolError("Travelpayouts вернул некорректный JSON") from None
-    if not isinstance(raw, dict):
-        raise ProviderProtocolError("Travelpayouts: ожидался JSON object")
-    return raw
+        try:
+            raw = response.json()
+        except ValueError:
+            raise ProviderProtocolError("Travelpayouts вернул некорректный JSON") from None
+        if not isinstance(raw, dict):
+            raise ProviderProtocolError("Travelpayouts: ожидался JSON object")
+        return raw
+
+    raise ProviderHTTPError("Travelpayouts request failed", retryable=True)
 
 
 def _ddmm(value: str) -> str:
@@ -194,6 +276,15 @@ async def flight_prices(
     elif return_date:
         raise ValueError("return_date несовместим с one_way=True")
 
+    cache_key = (
+        "prices", orig, dest, dep_val, dep_prec, ret_val, ret_prec,
+        one_way, currency.strip().lower(), limit, bool(direct),
+    )
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        cached["cached"] = True
+        return cached
+
     params: dict[str, Any] = {
         "origin": orig,
         "destination": dest,
@@ -262,7 +353,7 @@ async def flight_prices(
 
     rows.sort(key=lambda r: (r["price"], r["departure_at"] or ""))
     results = rows[:limit]
-    return {
+    result = {
         "origin": orig,
         "destination": dest,
         "requested_departure": dep_val,
@@ -276,6 +367,8 @@ async def flight_prices(
         "results": results,
         "note": "Это кэш Aviasales/Travelpayouts, не live-поиск. Цены и наличие могут отличаться.",
     }
+    _cache_put(cache_key, result)
+    return result
 
 
 async def flight_calendar(
@@ -292,6 +385,12 @@ async def flight_calendar(
         raise ValueError("origin и destination не могут совпадать")
     norm_month = parse_month(month, "month")
     cur = currency.strip().lower()
+
+    cache_key = ("calendar", orig, dest, norm_month, cur, sort_by)
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        cached["cached"] = True
+        return cached
 
     raw = await _tp_get(
         "/v1/prices/calendar",
@@ -345,7 +444,7 @@ async def flight_calendar(
     else:
         rows.sort(key=lambda r: r["date"])
 
-    return {
+    result = {
         "origin": orig,
         "destination": dest,
         "month": norm_month,
@@ -356,6 +455,8 @@ async def flight_calendar(
         "cheapest_price": cheapest["price"] if cheapest else None,
         "results": rows,
     }
+    _cache_put(cache_key, result)
+    return result
 
 
 async def price_ribbon(
@@ -423,33 +524,48 @@ async def price_ribbon(
         params["return_date_min"] = return_start.isoformat()
         params["return_date_max"] = return_end.isoformat()
 
-    async with httpx.AsyncClient(
-        timeout=httpx.Timeout(20.0, connect=8.0),
-        headers={
-            "User-Agent": _UA,
-            "Accept": "application/json",
-            "Referer": AVIASALES + "/",
-        },
-    ) as client:
+    cache_key = ("ribbon", tuple(sorted(params.items())))
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        cached["cached"] = True
+        return cached
+
+    headers = {"Accept": "application/json", "Referer": AVIASALES + "/"}
+    raw: dict[str, Any] | None = None
+    for attempt in range(1, _MAX_ATTEMPTS + 1):
+        client = _http_client()
         try:
-            response = await client.get(RIBBON_URL, params=params)
+            response = await client.get(RIBBON_URL, params=params, headers=headers)
         except httpx.TimeoutException:
+            if attempt < _MAX_ATTEMPTS:
+                await asyncio.sleep(_retry_delay(None, attempt))
+                continue
             raise ProviderTimeoutError("Таймаут запроса к Aviasales ribbon") from None
         except httpx.TransportError as exc:
+            if attempt < _MAX_ATTEMPTS:
+                await asyncio.sleep(_retry_delay(None, attempt))
+                continue
             raise ProviderHTTPError(f"Сетевая ошибка Aviasales ribbon ({type(exc).__name__})", retryable=True) from None
 
-    if response.status_code >= 400:
-        raise ProviderHTTPError(
-            f"Aviasales ribbon HTTP {response.status_code}",
-            retryable=response.status_code in (429, 502, 503, 504),
-        )
-    try:
-        raw = response.json()
-    except ValueError:
-        raise ProviderProtocolError("Aviasales ribbon returned invalid JSON") from None
+        status = response.status_code
+        if status == 429 or status >= 500:
+            if attempt < _MAX_ATTEMPTS:
+                await asyncio.sleep(_retry_delay(response, attempt))
+                continue
+            raise ProviderHTTPError(f"Aviasales ribbon HTTP {status}", retryable=True)
+        if status >= 400:
+            raise ProviderHTTPError(f"Aviasales ribbon HTTP {status}", retryable=False)
 
-    if not isinstance(raw, dict):
-        raise ProviderProtocolError("Aviasales ribbon returned an unexpected response")
+        try:
+            raw = response.json()
+        except ValueError:
+            raise ProviderProtocolError("Aviasales ribbon returned invalid JSON") from None
+        if not isinstance(raw, dict):
+            raise ProviderProtocolError("Aviasales ribbon returned an unexpected response")
+        break
+
+    if raw is None:
+        raise ProviderHTTPError("Aviasales ribbon request failed", retryable=True)
     if raw.get("error"):
         raise ProviderProtocolError(f"Aviasales ribbon error: {raw['error']}")
     prices = raw.get("prices")
@@ -484,7 +600,7 @@ async def price_ribbon(
             }
 
     rows = sorted(deduped.values(), key=lambda r: (r["depart_date"], r["return_date"] or ""))
-    return {
+    result = {
         "origin": orig,
         "destination": dest,
         "passengers": passengers,
@@ -498,3 +614,5 @@ async def price_ribbon(
         ),
         "results": rows,
     }
+    _cache_put(cache_key, result)
+    return result

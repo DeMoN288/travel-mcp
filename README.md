@@ -79,6 +79,11 @@ python -X utf8 scripts/smoke.py
 - «Сравни 2–5 вариантов» → `compare_tours([id1, id2, ...])`
 - «Какие коды аэропортов в Санье / 三亚?» → `resolve_airport("三亚")` → `SYX`
 
+Ссылка на конкретный тур из `tour_details` / `compare_tours` строится в формате
+`https://tourvisor.ru/search.php?s_hotel=<hotel_id>#tvtourid=<shortid>`, где `shortid` берётся
+из `modact.php` без `detailed=1` (`data.tour.shortid`, `data.tour.hotelcode`). `shortid` привязан
+к моменту запроса и может меняться, поэтому ссылку нужно получать свежей через `tour_details`.
+
 ## Архитектура
 
 ```text
